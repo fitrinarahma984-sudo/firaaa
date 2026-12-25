@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#e9a9c1">
+  <meta name="description" content="Academic Space - catatan tugas, jadwal kuliah, rapat, dan acara kampus.">
+  <title>Academic Space</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Academic Space">
+        <span class="brand-mark">♡</span>
+        <span><strong>Academic Space</strong><small>Your little campus organizer</small></span>
+      </a>
+      <button class="icon-button" id="notifyBtn" title="Aktifkan notifikasi" aria-label="Aktifkan notifikasi">♧</button>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow" id="todayLabel">CAMPUS LIFE ORGANIZER</p>
+          <h1>Halo, <span>Student!</span> ♡</h1>
+          <p class="hero-copy">Atur kuliah, tugas, dan kegiatan kampusmu dalam satu tempat.</p>
+          <div class="semester-line">
+            <span id="activeSemesterLabel">Semester 2 · 2026/2027</span>
+            <button class="text-button" id="semesterSettingsBtn">Atur semester</button>
+          </div>
+        </div>
+        <div class="hero-sticker" aria-hidden="true">✿</div>
+      </section>
+
+      <section class="stats-grid" aria-label="Ringkasan">
+        <article class="stat-card"><span class="stat-icon pink">▤</span><strong id="taskCount">0</strong><small>Total tugas aktif</small></article>
+        <article class="stat-card"><span class="stat-icon lilac">◷</span><strong id="upcomingCount">0</strong><small>Agenda mendatang</small></article>
+        <article class="stat-card"><span class="stat-icon rose">✓</span><strong id="doneCount">0</strong><small>Tugas selesai</small></article>
+      </section>
+
+      <nav class="tabs" aria-label="Menu utama">
+        <button class="tab active" data-view="dashboard">Beranda</button>
+        <button class="tab" data-view="tasks">Tugas</button>
+        <button class="tab" data-view="schedule">Jadwal</button>
+        <button class="tab" data-view="agenda">Agenda</button>
+        <button class="tab" data-view="courses">Matkul</button>
+        <button class="tab" data-view="notes">Catatan</button>
+      </nav>
+
+      <section class="view active" id="view-dashboard">
+        <div class="section-heading"><div><p class="eyebrow">OVERVIEW</p><h2>Ringkasan hari ini</h2></div><button class="primary-button" id="quickAddBtn">＋ Tambah baru</button></div>
+        <div class="dashboard-grid">
+          <article class="panel">
+            <div class="panel-heading"><h3>Progress tugas</h3><span class="soft-label">Semester aktif</span></div>
+            <div class="progress-row"><div class="progress-track"><span id="progressBar"></span></div><strong id="progressText">0%</strong></div>
+            <p class="muted small" id="progressCaption">Belum ada tugas. Tambahkan tugas pertamamu, yuk!</p>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><h3>Agenda terdekat</h3><button class="link-button" data-go="agenda">Lihat semua</button></div>
+            <div id="upcomingList" class="compact-list"><p class="empty-state">Belum ada agenda. Jadwalkan kegiatanmu di sini.</p></div>
+          </article>
+        </div>
+        <article class="panel">
+          <div class="panel-heading"><h3>Tugas yang perlu diperhatikan</h3><button class="link-button" data-go="tasks">Lihat semua</button></div>
+          <div id="dashboardTasks" class="item-list"><p class="empty-state">Belum ada tugas yang tercatat.</p></div>
+        </article>
+        <p class="tip">♡ Tips: masukkan jadwal kuliah, rapat, dan deadline supaya semuanya mudah dicek.</p>
+      </section>
+
+      <section class="view" id="view-tasks">
+        <div class="section-heading"><div><p class="eyebrow">STUDY TRACKER</p><h2>Daftar tugas</h2></div><button class="primary-button" id="addTaskBtn">＋ Tambah tugas</button></div>
+        <div class="filter-row">
+          <select id="taskFilter" aria-label="Filter tugas"><option value="all">Semua tugas</option><option value="active">Belum selesai</option><option value="done">Selesai</option><option value="individual">Individu</option><option value="group">Kelompok</option></select>
+          <select id="taskCourseFilter" aria-label="Filter mata kuliah"><option value="all">Semua mata kuliah</option></select>
+        </div>
+        <div id="taskList" class="item-list"><p class="empty-state">Belum ada tugas. Tekan “Tambah tugas” untuk mulai.</p></div>
+      </section>
+
+      <section class="view" id="view-schedule">
+        <div class="section-heading"><div><p class="eyebrow">WEEKLY TIMETABLE</p><h2>Jadwal kuliah</h2></div><button class="primary-button" id="addScheduleBtn">＋ Tambah jadwal</button></div>
+        <p class="muted">Isi jadwal semester ini sendiri saat sudah tersedia.</p>
+        <div id="scheduleList" class="schedule-list"><p class="empty-state">Belum ada jadwal kuliah.</p></div>
+      </section>
+
+      <section class="view" id="view-agenda">
+        <div class="section-heading"><div><p class="eyebrow">CAMPUS ACTIVITIES</p><h2>Rapat & acara kampus</h2></div><button class="primary-button" id="addAgendaBtn">＋ Tambah agenda</button></div>
+        <div class="filter-row"><select id="agendaFilter"><option value="all">Semua agenda</option><option value="meeting">Rapat</option><option value="event">Acara kampus</option><option value="other">Lainnya</option></select></div>
+        <div id="agendaList" class="item-list"><p class="empty-state">Belum ada agenda kampus.</p></div>
+      </section>
+
+      <section class="view" id="view-courses">
+        <div class="section-heading"><div><p class="eyebrow">YOUR CLASSES</p><h2>Mata kuliah</h2></div><button class="primary-button" id="addCourseBtn">＋ Tambah matkul</button></div>
+        <div id="courseList" class="course-grid"><p class="empty-state">Belum ada mata kuliah. Kamu bisa mengisinya nanti.</p></div>
+      </section>
+
+      <section class="view" id="view-notes">
+        <div class="section-heading"><div><p class="eyebrow">QUICK NOTES</p><h2>Catatan kuliah</h2></div><button class="primary-button" id="addNoteBtn">＋ Tambah catatan</button></div>
+        <div id="noteList" class="note-grid"><p class="empty-state">Belum ada catatan.</p></div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="section-heading"><div><p class="eyebrow">PERSONAL SETTINGS</p><h2>Pengaturan akademik</h2></div></div>
+        <article class="panel settings-panel">
+          <label>Nama aplikasi<input id="settingAppName" value="Academic Space"></label>
+          <label>Semester aktif<input id="settingSemester" value="Semester 2"></label>
+          <label>Tahun akademik<input id="settingYear" value="2026/2027"></label>
+          <label>Program studi<input id="settingMajor" value="Pendidikan Guru Sekolah Dasar"></label>
+          <label>Universitas<input id="settingCampus" value="Universitas Pendidikan Indonesia"></label>
+          <button class="primary-button" id="saveSettingsBtn">Simpan pengaturan</button>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h3>Arsip semester</h3><button class="secondary-button" id="archiveSemesterBtn">Arsipkan & mulai semester baru</button></div>
+          <p class="muted small">Mengarsipkan semester akan memindahkan data aktif ke riwayat. Data arsip tetap bisa dilihat dan dipulihkan.</p>
+          <div id="archiveList" class="compact-list"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h3>Cadangan data</h3></div>
+          <p class="muted small">Simpan salinan data agar tidak hilang jika data browser terhapus atau kamu berganti HP.</p>
+          <div class="button-row"><button class="secondary-button" id="exportBtn">Unduh cadangan</button><label class="secondary-button file-label">Impor cadangan<input type="file" id="importFile" accept="application/json" hidden></label></div>
+        </article>
+      </section>
+    </main>
+
+    <footer>Made for your campus days <span>♡</span></footer>
+  </div>
+
+  <dialog id="formDialog">
+    <form id="itemForm" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow" id="formEyebrow">NEW ITEM</p><h2 id="formTitle">Tambah data</h2></div><button type="button" class="close-button" id="closeDialog">×</button></div>
+      <div id="formFields" class="form-fields"></div>
+      <div class="dialog-actions"><button type="button" class="secondary-button" id="cancelForm">Batal</button><button type="submit" class="primary-button">Simpan</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="script.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
