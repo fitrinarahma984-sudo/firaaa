@@ -1,0 +1,736 @@
+
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const KEY = "academicSpace_v1";
+  const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+
+  const today = () => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
+  };
+
+  const uid = () => Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 8);
+
+  const defaults = {
+    settings: {
+      appName: "Academic Space",
+      semester: "Semester 2",
+      year: "2026/2027",
+      major: "Pendidikan Guru Sekolah Dasar",
+      campus: "Universitas Pendidikan Indonesia"
+    },
+    tasks: [],
+    schedules: [],
+    agendas: [],
+    courses: [],
+    notes: [],
+    archives: []
+  };
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (!saved) return JSON.parse(JSON.stringify(defaults));
+
+      return {
+        ...JSON.parse(JSON.stringify(defaults)),
+        ...saved,
+        settings: { ...defaults.settings, ...(saved.settings || {}) },
+        tasks: saved.tasks || [],
+        schedules: saved.schedules || [],
+        agendas: saved.agendas || [],
+        courses: saved.courses || [],
+        notes: saved.notes || [],
+        archives: saved.archives || []
+      };
+    } catch {
+      return JSON.parse(JSON.stringify(defaults));
+    }
+  }
+
+  let state = loadState();
+  let editing = null;
+  let toastTimer;
+
+  function esc(value = "") {
+    return String(value).replace(/[&<>"']/g, c => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[c]);
+  }
+
+  function toast(message) {
+    const el = $("toast");
+    if (!el) return;
+
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+      el.classList.remove("show");
+    }, 2500);
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      renderAll();
+      return true;
+    } catch (error) {
+      console.error(error);
+      toast("Data gagal disimpan. Periksa penyimpanan browser.");
+      return false;
+    }
+  }
+
+  function fmtDate(value) {
+    if (!value) return "Belum diatur";
+
+    return new Date(value + "T00:00:00").toLocaleDateString(
+      "id-ID",
+      { day: "numeric", month: "short", year: "numeric" }
+    );
+  }
+
+  function courseName(id) {
+    return state.courses.find(c => c.id === id)?.name ||
+      "Tanpa mata kuliah";
+  }
+
+  function setView(view) {
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.classList.toggle("active", tab.dataset.view === view);
+    });
+
+    document.querySelectorAll(".view").forEach(section => {
+      section.classList.toggle(
+        "active",
+        section.id === "view-" + view
+      );
+    });
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function empty(message) {
+    return `<p class="empty-state">${message}</p>`;
+  }
+
+  function getCollection(type) {
+    const collections = {
+      task: state.tasks,
+      schedule: state.schedules,
+      agenda: state.agendas,
+      course: state.courses,
+      note: state.notes
+    };
+
+    return collections[type];
+  }
+
+  // FORM TAMBAH DAN EDIT
+
+  function showDialog(type, id = null) {
+    const collection = getCollection(type);
+    if (!collection) return;
+
+    const item = id
+      ? collection.find(x => x.id === id)
+      : {};
+
+    if (id && !item) return;
+
+    editing = { type, id };
+
+    const titles = {
+      task: "Tambah tugas",
+      schedule: "Tambah jadwal kuliah",
+      agenda: "Tambah agenda",
+      course: "Tambah mata kuliah",
+      note: "Tambah catatan"
+    };
+
+    $("formTitle").textContent = id ? "Edit data" : titles[type];
+    $("formEyebrow").textContent = id ? "EDIT ITEM" : "NEW ITEM";
+
+    const courseOptions =
+      `<option value="">Pilih mata kuliah (opsional)</option>` +
+      state.courses.map(c => `
+        <option value="${esc(c.id)}"
+          ${item.courseId === c.id ? "selected" : ""}>
+          ${esc(c.name)}
+        </option>
+      `).join("");
+
+    const fields = {
+      task: `
+        <label>Nama tugas
+          <input name="title" required
+            value="${esc(item.title || "")}"
+            placeholder="Nama tugas">
+        </label>
+
+        <div class="two-col">
+          <label>Mata kuliah
+            <select name="courseId">${courseOptions}</select>
+          </label>
+
+          <label>Jenis tugas
+            <select name="kind">
+              <option value="Individu"
+                ${item.kind !== "Kelompok" ? "selected" : ""}>
+                Individu
+              </option>
+              <option value="Kelompok"
+                ${item.kind === "Kelompok" ? "selected" : ""}>
+                Kelompok
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <div class="two-col">
+          <label>Tanggal diberikan
+            <input type="date" name="given"
+              value="${item.given || today()}">
+          </label>
+
+          <label>Deadline
+            <input type="date" name="deadline"
+              value="${item.deadline || ""}">
+          </label>
+        </div>
+
+        <label>Deskripsi tugas
+          <textarea name="description"
+            placeholder="Detail tugas...">${esc(item.description || "")}</textarea>
+        </label>
+
+        <label>Status
+          <select name="status">
+            <option value="Belum selesai"
+              ${item.status !== "Selesai" ? "selected" : ""}>
+              Belum selesai
+            </option>
+            <option value="Selesai"
+              ${item.status === "Selesai" ? "selected" : ""}>
+              Selesai
+            </option>
+          </select>
+        </label>
+      `,
+
+      schedule: `
+        <label>Nama mata kuliah
+          <input name="title" required
+            value="${esc(item.title || "")}">
+        </label>
+
+        <div class="two-col">
+          <label>Hari
+            <select name="day">
+              ${DAYS.map(d => `
+                <option value="${d}"
+                  ${item.day === d ? "selected" : ""}>
+                  ${d}
+                </option>
+              `).join("")}
+            </select>
+          </label>
+
+          <label>Ruangan
+            <input name="room"
+              value="${esc(item.room || "")}">
+          </label>
+        </div>
+
+        <div class="two-col">
+          <label>Jam mulai
+            <input type="time" name="start"
+              value="${item.start || "08:00"}">
+          </label>
+
+          <label>Jam selesai
+            <input type="time" name="end"
+              value="${item.end || "09:40"}">
+          </label>
+        </div>
+
+        <label>Dosen
+          <input name="lecturer"
+            value="${esc(item.lecturer || "")}">
+        </label>
+
+        <label>Catatan
+          <input name="description"
+            value="${esc(item.description || "")}">
+        </label>
+      `,
+
+      agenda: `
+        <label>Nama kegiatan
+          <input name="title" required
+            value="${esc(item.title || "")}">
+        </label>
+
+        <div class="two-col">
+          <label>Jenis kegiatan
+            <select name="kind">
+              <option value="meeting"
+                ${item.kind === "meeting" ? "selected" : ""}>
+                Rapat
+              </option>
+              <option value="event"
+                ${item.kind === "event" ? "selected" : ""}>
+                Acara kampus
+              </option>
+              <option value="other"
+                ${!item.kind || item.kind === "other" ? "selected" : ""}>
+                Lainnya
+              </option>
+            </select>
+          </label>
+
+          <label>Tanggal
+            <input type="date" name="date" required
+              value="${item.date || today()}">
+          </label>
+        </div>
+
+        <div class="two-col">
+          <label>Jam mulai
+            <input type="time" name="start"
+              value="${item.start || "09:00"}">
+          </label>
+
+          <label>Jam selesai
+            <input type="time" name="end"
+              value="${item.end || ""}">
+          </label>
+        </div>
+
+        <label>Lokasi
+          <input name="location"
+            value="${esc(item.location || "")}">
+        </label>
+
+        <label>Penyelenggara
+          <input name="organizer"
+            value="${esc(item.organizer || "")}">
+        </label>
+
+        <label>Keterangan
+          <textarea name="description">${esc(item.description || "")}</textarea>
+        </label>
+      `,
+
+      course: `
+        <label>Nama mata kuliah
+          <input name="name" required
+            value="${esc(item.name || "")}">
+        </label>
+
+        <div class="two-col">
+          <label>Kode mata kuliah
+            <input name="code"
+              value="${esc(item.code || "")}">
+          </label>
+
+          <label>SKS
+            <input type="number" min="0" max="10"
+              name="sks" value="${esc(item.sks || "")}">
+          </label>
+        </div>
+
+        <label>Dosen pengampu
+          <input name="lecturer"
+            value="${esc(item.lecturer || "")}">
+        </label>
+      `,
+
+      note: `
+        <label>Judul catatan
+          <input name="title" required
+            value="${esc(item.title || "")}">
+        </label>
+
+        <label>Mata kuliah
+          <select name="courseId">${courseOptions}</select>
+        </label>
+
+        <label>Isi catatan
+          <textarea name="content" required
+            placeholder="Tulis catatanmu...">${esc(item.content || "")}</textarea>
+        </label>
+      `
+    };
+
+    $("formFields").innerHTML = fields[type];
+    $("formDialog").showModal();
+  }
+
+  function closeDialog() {
+    $("formDialog").close();
+    $("itemForm").reset();
+    editing = null;
+  }
+
+  function saveForm(event) {
+    event.preventDefault();
+    if (!editing) return;
+
+    const data = Object.fromEntries(
+      new FormData($("itemForm")).entries()
+    );
+
+    const collection = getCollection(editing.type);
+    const oldItem = editing.id
+      ? collection.find(x => x.id === editing.id)
+      : null;
+
+    const record = {
+      ...(oldItem || {}),
+      ...data,
+      id: editing.id || uid(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (editing.type === "task") {
+      if (record.status === "Selesai") {
+        record.completedAt = today();
+      } else {
+        delete record.completedAt;
+      }
+    }
+
+    if (editing.id) {
+      const index = collection.findIndex(x => x.id === editing.id);
+      if (index !== -1) collection[index] = record;
+    } else {
+      collection.push(record);
+    }
+
+    if (saveState()) {
+      closeDialog();
+      toast("Data berhasil disimpan ♡");
+    }
+  }
+
+  // HAPUS DATA
+
+  function removeItem(type, id) {
+    if (!confirm("Yakin ingin menghapus data ini?")) return;
+
+    const collection = getCollection(type);
+    if (!collection) return;
+
+    const index = collection.findIndex(x => x.id === id);
+    if (index !== -1) collection.splice(index, 1);
+
+    saveState();
+    toast("Data berhasil dihapus.");
+  }
+
+  // TAMPILAN TUGAS
+
+  function taskCard(t) {
+    const overdue =
+      t.deadline &&
+      t.deadline < today() &&
+      t.status !== "Selesai";
+
+    return `
+      <article class="task-card">
+        <div class="item-main">
+          <p class="item-title">${esc(t.title)}</p>
+
+          <div class="item-meta">
+            ${esc(courseName(t.courseId))}
+            · ${esc(t.kind || "Individu")}
+            <br>Deadline: ${fmtDate(t.deadline)}
+          </div>
+
+          <span class="tag ${
+            t.status === "Selesai" ? "green" :
+            overdue ? "orange" : ""
+          }">
+            ${t.status === "Selesai" ? "Selesai" :
+              overdue ? "Terlambat" : "Belum selesai"}
+          </span>
+
+          ${t.description
+            ? `<p class="item-meta">${esc(t.description)}</p>`
+            : ""}
+        </div>
+
+        <div class="item-actions">
+          <button class="mini-button check-button"
+            data-action="toggle-task" data-id="${esc(t.id)}">
+            ${t.status === "Selesai" ? "↶ Buka lagi" : "✓ Selesai"}
+          </button>
+
+          <button class="mini-button"
+            data-action="edit-task" data-id="${esc(t.id)}">
+            Edit
+          </button>
+
+          <button class="mini-button"
+            data-action="delete-task" data-id="${esc(t.id)}">
+            Hapus
+          </button>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderTasks() {
+    const filter = $("taskFilter").value;
+    const course = $("taskCourseFilter").value;
+
+    const list = state.tasks.filter(t =>
+      (
+        filter === "all" ||
+        (filter === "active" && t.status !== "Selesai") ||
+        (filter === "done" && t.status === "Selesai") ||
+        (filter === "individual" && t.kind === "Individu") ||
+        (filter === "group" && t.kind === "Kelompok")
+      ) &&
+      (course === "all" || t.courseId === course)
+    );
+
+    list.sort((a, b) =>
+      (a.deadline || "9999").localeCompare(b.deadline || "9999")
+    );
+
+    $("taskList").innerHTML = list.length
+      ? list.map(taskCard).join("")
+      : empty("Belum ada tugas pada pilihan ini.");
+  }
+
+  // TAMPILAN JADWAL
+
+  function renderSchedules() {
+    const list = [...state.schedules].sort((a, b) =>
+      DAYS.indexOf(a.day) - DAYS.indexOf(b.day) ||
+      (a.start || "").localeCompare(b.start || "")
+    );
+
+    $("scheduleList").innerHTML = list.length
+      ? list.map(s => `
+        <article class="schedule-card">
+          <div>
+            <div class="schedule-time">
+              ${esc(s.start || "—")}–${esc(s.end || "—")}
+            </div>
+            <div class="schedule-day">${esc(s.day)}</div>
+          </div>
+
+          <div class="item-main">
+            <p class="item-title">${esc(s.title)}</p>
+            <div class="item-meta">
+              ${esc(s.room || "Ruangan belum diisi")}
+              ${s.lecturer ? " · " + esc(s.lecturer) : ""}
+              ${s.description ? "<br>" + esc(s.description) : ""}
+            </div>
+          </div>
+
+          <div class="item-actions">
+            <button class="mini-button"
+              data-action="edit-schedule" data-id="${esc(s.id)}">
+              Edit
+            </button>
+            <button class="mini-button"
+              data-action="delete-schedule" data-id="${esc(s.id)}">
+              Hapus
+            </button>
+          </div>
+        </article>
+      `).join("")
+      : empty("Belum ada jadwal kuliah.");
+  }
+
+  // TAMPILAN AGENDA
+
+  function renderAgendas() {
+    const filter = $("agendaFilter").value;
+
+    const list = state.agendas
+      .filter(a => filter === "all" || a.kind === filter)
+      .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+
+    $("agendaList").innerHTML = list.length
+      ? list.map(a => `
+        <article class="agenda-card">
+          <div class="item-main">
+            <p class="item-title">${esc(a.title)}</p>
+
+            <div class="item-meta">
+              ${fmtDate(a.date)} · ${esc(a.start || "—")}
+              ${a.end ? "–" + esc(a.end) : ""}
+              <br>${esc(a.location || "Lokasi belum diisi")}
+              ${a.organizer ? " · " + esc(a.organizer) : ""}
+            </div>
+
+            <span class="tag">
+              ${a.kind === "meeting" ? "Rapat" :
+                a.kind === "event" ? "Acara kampus" : "Lainnya"}
+            </span>
+
+            ${a.description
+              ? `<p class="item-meta">${esc(a.description)}</p>`
+              : ""}
+          </div>
+
+          <div class="item-actions">
+            <button class="mini-button"
+              data-action="edit-agenda" data-id="${esc(a.id)}">
+              Edit
+            </button>
+            <button class="mini-button"
+              data-action="delete-agenda" data-id="${esc(a.id)}">
+              Hapus
+            </button>
+          </div>
+        </article>
+      `).join("")
+      : empty("Belum ada agenda.");
+  }
+
+  // TAMPILAN MATA KULIAH
+
+  function renderCourses() {
+    $("courseList").innerHTML = state.courses.length
+      ? state.courses.map(c => `
+        <article class="course-card">
+          <h3>${esc(c.name)}</h3>
+
+          <div class="item-meta">
+            ${c.code ? esc(c.code) + " · " : ""}
+            ${c.sks ? esc(c.sks) + " SKS" : "SKS belum diisi"}
+            <br>${esc(c.lecturer || "Dosen belum diisi")}
+          </div>
+
+          <div class="item-actions" style="margin-top:12px">
+            <button class="mini-button"
+              data-action="edit-course" data-id="${esc(c.id)}">
+              Edit
+            </button>
+            <button class="mini-button"
+              data-action="delete-course" data-id="${esc(c.id)}">
+              Hapus
+            </button>
+          </div>
+        </article>
+      `).join("")
+      : empty("Belum ada mata kuliah.");
+  }
+
+  // TAMPILAN CATATAN
+
+  function renderNotes() {
+    $("noteList").innerHTML = state.notes.length
+      ? state.notes.map(n => `
+        <article class="note-card">
+          <h3>${esc(n.title)}</h3>
+          <span class="tag">${esc(courseName(n.courseId))}</span>
+          <p>${esc(n.content)}</p>
+
+          <div class="item-actions">
+            <button class="mini-button"
+              data-action="edit-note" data-id="${esc(n.id)}">
+              Edit
+            </button>
+            <button class="mini-button"
+              data-action="delete-note" data-id="${esc(n.id)}">
+              Hapus
+            </button>
+          </div>
+        </article>
+      `).join("")
+      : empty("Belum ada catatan kuliah.");
+  }
+
+  // BERANDA
+
+  function renderDashboard() {
+    const active = state.tasks.filter(t => t.status !== "Selesai");
+    const done = state.tasks.length - active.length;
+
+    const percent = state.tasks.length
+      ? Math.round(done / state.tasks.length * 100)
+      : 0;
+
+    $("taskCount").textContent = active.length;
+    $("doneCount").textContent = done;
+
+    const upcoming = [
+      ...state.agendas.filter(a => a.date >= today()),
+      ...state.tasks
+        .filter(t => t.status !== "Selesai" &&
+          t.deadline && t.deadline >= today())
+        .map(t => ({
+          title: t.title,
+          date: t.deadline,
+          kind: "deadline"
+        }))
+    ].sort((a, b) => a.date.localeCompare(b.date));
+
+    $("upcomingCount").textContent = upcoming.length;
+    $("progressBar").style.width = percent + "%";
+    $("progressText").textContent = percent + "%";
+
+    $("progressCaption").textContent = state.tasks.length
+      ? `${done} dari ${state.tasks.length} tugas sudah selesai.`
+      : "Belum ada tugas. Tambahkan tugas pertamamu, yuk!";
+
+    $("upcomingList").innerHTML = upcoming.length
+      ? upcoming.slice(0, 4).map(a => `
+        <div class="compact-entry">
+          <strong>${esc(a.title)}</strong>
+          <small>
+            ${fmtDate(a.date)} ·
+            ${a.kind === "deadline" ? "Deadline tugas" :
+              a.kind === "meeting" ? "Rapat" :
+              a.kind === "event" ? "Acara kampus" : "Agenda"}
+          </small>
+        </div>
+      `).join("")
+      : empty("Belum ada agenda. Jadwalkan kegiatanmu di sini.");
+
+    const attention = active
+      .slice()
+      .sort((a, b) =>
+        (a.deadline || "9999").localeCompare(b.deadline || "9999")
+      )
+      .slice(0, 4);
+
+    $("dashboardTasks").innerHTML = attention.length
+      ? attention.map(t => `
+        <div class="compact-entry">
+          <strong>${esc(t.title)}</strong>
+          <small>
+            ${esc(courseName(t.courseId))}
+            · Deadline ${fmtDate(t.deadline)}
+          </small>
+        </div>
+      `).join("")
+      : empty("Belum ada tugas yang perlu diperhatikan.");
+  }
+
+  // PENGATURAN
+
+  function renderSettings() {
+    $("activeSemesterLabel").textContent =
+      `${state.settings.semester} · ${state.settings.year}`;
+
+    $("settingAppName").value = state.settings.appName;
+    $("settingSemester").value = state.settings.semester;
+    $("settingY
