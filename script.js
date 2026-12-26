@@ -592,9 +592,181 @@
 
   $("quickAddBtn").onclick=()=>{
     const choice=prompt("Mau menambahkan apa? Ketik: tugas, jadwal, agenda, matkul, atau catatan");
-    const map={
-      tugas:"task",
-      jadwal:"schedule",
-      agenda:"agenda",
-      matkul:"course",
+    
+const map = {
+  tugas: "task",
+  jadwal: "schedule",
+  agenda: "agenda",
+  matkul: "course",
+  catatan: "note"
+};
+
+const type = map[(choice || "").trim().toLowerCase()];
+
+if (!type) {
+  if (choice) toast("Pilihan tidak dikenali. Coba lagi.");
+  return;
+}
+
+showDialog(type);
+};
+
+// Membuka dan menutup form
+$("closeDialog").onclick = closeDialog;
+$("cancelForm").onclick = closeDialog;
+
+// Filter tugas dan agenda
+$("taskFilter").addEventListener("change", renderTasks);
+$("taskCourseFilter").addEventListener("change", renderTasks);
+$("agendaFilter").addEventListener("change", renderAgendas);
+
+// Pengaturan semester
+$("semesterSettingsBtn").onclick = () => setView("settings");
+
+$("saveSettingsBtn").onclick = () => {
+  state.settings.appName = $("settingAppName").value.trim() || "Academic Space";
+  state.settings.semester = $("settingSemester").value.trim() || "Semester 2";
+  state.settings.year = $("settingYear").value.trim() || "2026/2027";
+  state.settings.major = $("settingMajor").value.trim();
+  state.settings.campus = $("settingCampus").value.trim();
+
+  saveState();
+  toast("Pengaturan berhasil disimpan ♡");
+};
+
+// Arsip semester
+function restoreArchive(index) {
+  const archive = state.archives[index];
+
+  if (!archive) return;
+
+  if (!confirm("Pulihkan arsip semester ini? Data aktif saat ini akan digantikan.")) return;
+
+  state.settings = archive.settings;
+  state.tasks = archive.tasks || [];
+  state.schedules = archive.schedules || [];
+  state.agendas = archive.agendas || [];
+  state.courses = archive.courses || [];
+  state.notes = archive.notes || [];
+
+  state.archives.splice(index, 1);
+
+  saveState();
+  toast("Arsip berhasil dipulihkan ♡");
+}
+
+$("archiveSemesterBtn").onclick = () => {
+  if (!confirm("Arsipkan semester aktif dan mulai semester baru?")) return;
+
+  state.archives.push({
+    settings: { ...state.settings },
+    tasks: [...state.tasks],
+    schedules: [...state.schedules],
+    agendas: [...state.agendas],
+    courses: [...state.courses],
+    notes: [...state.notes]
+  });
+
+  state.tasks = [];
+  state.schedules = [];
+  state.agendas = [];
+  state.courses = [];
+  state.notes = [];
+
+  saveState();
+  toast("Semester berhasil diarsipkan ♡");
+};
+
+// Ekspor cadangan data
+$("exportBtn").onclick = () => {
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], {
+    type: "application/json"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "academic-space-backup.json";
+  link.click();
+
+  URL.revokeObjectURL(url);
+  toast("Cadangan data berhasil dibuat ♡");
+};
+
+// Impor cadangan data
+$("importFile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  try {
+    const imported = JSON.parse(await file.text());
+
+    if (!imported || typeof imported !== "object") {
+      throw new Error("Format tidak valid");
+    }
+
+    if (!confirm("Impor cadangan akan mengganti data aplikasi saat ini. Lanjutkan?")) {
+      e.target.value = "";
+      return;
+    }
+
+    state = {
+      ...defaultState,
+      ...imported,
+      settings: {
+        ...defaultState.settings,
+        ...(imported.settings || {})
+      },
+      tasks: imported.tasks || [],
+      schedules: imported.schedules || [],
+      agendas: imported.agendas || [],
+      courses: imported.courses || [],
+      notes: imported.notes || [],
+      archives: imported.archives || []
+    };
+
+    saveState();
+    toast("Cadangan berhasil diimpor ♡");
+
+  } catch (error) {
+    alert("File cadangan tidak valid atau tidak bisa dibaca.");
+  }
+
+  e.target.value = "";
+});
+
+// Notifikasi
+$("notifyBtn").onclick = async () => {
+  if (!("Notification" in window)) {
+    toast("Browser tidak mendukung notifikasi.");
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+
+  if (permission === "granted") {
+    new Notification("Academic Space", {
+      body: "Notifikasi berhasil diaktifkan ♡"
+    });
+  } else {
+    toast("Izin notifikasi belum diberikan.");
+  }
+};
+
+// Tanggal pada halaman utama
+$("todayLabel").textContent = new Date().toLocaleDateString("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric"
+}).toUpperCase();
+
+// Menampilkan aplikasi
+renderAll();
+setView("dashboard");
+
+})();
+
   
