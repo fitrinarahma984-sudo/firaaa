@@ -1,4 +1,4 @@
-const CACHE_NAME = "academic-space-v1";
+const CACHE_NAME = "academic-space-v2";
 const FILES = [
   "./",
   "./index.html",
