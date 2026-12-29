@@ -1,0 +1,51 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="90" fill="#fff1ef"/>
+  <rect x="18" y="18" width="476" height="476" rx="82"
+        fill="#fff9f3" stroke="#e9a5b4" stroke-width="9"/>
+
+  <path d="M30 35 Q180 20 205 45 Q170 140 30 170Z"
+        fill="#f9d3dc"/>
+  <path d="M480 480 Q350 470 315 490 Q360 380 490 350Z"
+        fill="#f9d3dc"/>
+
+  <g stroke="#bd8290" stroke-width="7" stroke-linejoin="round">
+    <rect x="110" y="270" width="290" height="65" rx="18"
+          fill="#f4c1cd"/>
+    <path d="M130 290 H370 M130 310 H370"
+          fill="none" stroke="#fff4ec" stroke-width="5"/>
+    <rect x="95" y="335" width="320" height="65" rx="18"
+          fill="#fff0e5"/>
+    <path d="M125 355 H385 M125 375 H385"
+          fill="none" stroke="#e8c9bd" stroke-width="5"/>
+  </g>
+
+  <g stroke="#bd8290" stroke-width="7" stroke-linejoin="round">
+    <path d="M135 180 L270 115 L410 180 L270 245Z"
+          fill="#e9a5b8"/>
+    <path d="M175 205 V255 Q270 305 365 255 V205"
+          fill="#d88da4"/>
+    <path d="M270 115 L410 180 L270 245 L135 180Z"
+          fill="#f4c3d0"/>
+  </g>
+
+  <path d="M380 180 Q420 195 405 240"
+        fill="none" stroke="#bd8290" stroke-width="8"
+        stroke-linecap="round"/>
+  <path d="M405 235 Q430 265 405 290 Q380 265 405 235Z"
+        fill="#fff0e5" stroke="#bd8290" stroke-width="5"/>
+
+  <g fill="#d88da4">
+    <path d="M95 125 L104 150 L129 159 L104 168 L95 193 L86 168 L61 159 L86 150Z"/>
+    <path d="M425 90 L433 112 L455 120 L433 128 L425 150 L417 128 L395 120 L417 112Z"/>
+  </g>
+
+  <text x="256" y="435" text-anchor="middle"
+        font-family="Georgia,serif" font-size="48"
+        font-style="italic" font-weight="bold"
+        fill="#b87589">Academic</text>
+  <text x="256" y="475" text-anchor="middle"
+        font-family="Georgia,serif" font-size="42"
+        font-style="italic" font-weight="bold"
+        fill="#d88da4">Space</text>
+</svg>
