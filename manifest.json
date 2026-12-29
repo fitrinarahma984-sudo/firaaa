@@ -1,10 +1,20 @@
+
 {
   "name": "Academic Space",
   "short_name": "Academic Space",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f6f7",
-  "theme_color": "#e9a9c1",
-  "description": "Catatan tugas, jadwal kuliah, rapat, dan acara kampus."
+  "background_color": "#fff9f3",
+  "theme_color": "#e9a5b8",
+  "description": "Catatan tugas, jadwal kuliah, dan kegiatan kampus.",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
+
